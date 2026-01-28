@@ -87,24 +87,63 @@ Activity (sample_activity)
 ### 의존성 설치
 
 ```bash
-# uv를 사용한 경우
 uv sync
-
-# pip를 사용한 경우
-pip install -r requirements.txt
 ```
 
 ### 환경 변수 설정
 
-`local.settings.json` 파일에 필요한 환경 변수를 설정합니다:
+`.env.sample` 파일을 참고하여 환경 변수를 설정합니다. 로컬 개발 시에는 `.env` 파일을 생성하고, Azure Functions 배포 시에는 `local.settings.json`의 `Values` 섹션에 설정합니다.
+
+`.env.sample` 파일 내용:
+
+```bash
+# 자동으로 Azure에서 정의되는 설정 (App Service/Azure Functions 플랫폼)
+WEBSITE_HOSTNAME=localhost:7071
+AzureWebJobsStorage="UseDevelopmentStorage=true;DevelopmentStorageProxyUri=http://host.docker.internal:10000"
+APPLICATIONINSIGHTS_CONNECTION_STRING=""
+
+# Azure Key Vault 설정
+# Key Vault URL (선택사항: 설정하지 않으면 Key Vault에서 환경변수를 가져오지 않습니다)
+KEYVAULT_URL=""
+
+# Azure Blob Storage 설정
+durable-azure-blob-conn-str=""
+durable-azure-blob-cont-name=""
+durable-azure-blob-api-key=""
+
+# Azure Search 설정
+durable-azure-search-endpoint=""
+durable-azure-search-api-key=""
+
+# Azure OpenAI 설정
+durable-azure-openai-endpoint=""
+durable-azure-openai-key=""
+durable-azure-openai-api-version=""
+durable-azure-openai-embedding-deployment=""
+durable-azure-openai-document-search-deployment=""
+durable-azure-openai-deployment=""
+```
+
+`local.settings.json` 형식:
 
 ```json
 {
   "Values": {
-    "APPLICATIONINSIGHTS_CONNECTION_STRING": "your-connection-string",
-    "durable-azure-blob-conn-str": "your-blob-connection-string",
-    "durable-azure-blob-cont-name": "your-container-name",
-    "KEYVAULT_URL": "your-keyvault-url"
+    "WEBSITE_HOSTNAME": "localhost:7071",
+    "AzureWebJobsStorage": "UseDevelopmentStorage=true;DevelopmentStorageProxyUri=http://host.docker.internal:10000",
+    "APPLICATIONINSIGHTS_CONNECTION_STRING": "",
+    "KEYVAULT_URL": "",
+    "durable-azure-blob-conn-str": "",
+    "durable-azure-blob-cont-name": "",
+    "durable-azure-blob-api-key": "",
+    "durable-azure-search-endpoint": "",
+    "durable-azure-search-api-key": "",
+    "durable-azure-openai-endpoint": "",
+    "durable-azure-openai-key": "",
+    "durable-azure-openai-api-version": "",
+    "durable-azure-openai-embedding-deployment": "",
+    "durable-azure-openai-document-search-deployment": "",
+    "durable-azure-openai-deployment": ""
   }
 }
 ```
