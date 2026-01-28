@@ -1,0 +1,22 @@
+pdf:
+  loader:
+    orchestrator_name: sample_loader_orchestrator
+    orchestrator_input:
+      file_path: "{file_path.pdf}"
+
+  # chunker:
+  #   orchestrator_name: sample_chunker_orchestrator
+  #   orchestrator_input:
+  #     src_blob_path: "{loader.result.result.processed_file}"
+  #     dst_blob_path: "midoutput/{category_code}/chunk/{loader.result.result.processed_file|basename_noext}_{document_id}"
+
+  # embedder:
+  #   orchestrator_name: sample_embedder_orchestrator
+  #   orchestrator_input:
+  #     src_blob_path: "{chunker.result.result.path}"
+  #     dst_blob_path: "midoutput/{category_code}/vector/{chunker.result.result.path|basename_noext}_{document_id}"
+
+  # uploader:
+  #   orchestrator_name: sample_uploader_orchestrator
+  #   orchestrator_input:
+  #     src_blob_path: "{embedder.result.result.path}"
