@@ -1,0 +1,56 @@
+# Terraform 변수 예제 파일
+# 이 파일을 terraform.tfvars로 복사하고 실제 값으로 수정하세요.
+# terraform.tfvars는 .gitignore에 추가하여 커밋하지 마세요.
+
+# Resource Group 설정 (기존 RG 사용)
+resource_group_name = "toolcalling-finetunn-a89a8649-272-rg001"
+location            = "koreacentral"
+
+# Storage Account 설정
+# 주의: Storage Account 이름은 전역적으로 고유해야 하며, 소문자와 숫자만 사용 가능합니다.
+storage_account_name = "stdurablefuncskeleton"  # 고유한 이름으로 변경 필요
+# Storage 방화벽: default_action=Deny일 때 허용 IP 목록
+# 1) terraform apply 한 번 실행 후: terraform output function_app_outbound_ip_list
+# 2) 출력된 IP 대역을 storage_allowed_ip_ranges에 복사
+# 3) 로컬 Docker 테스트 시: curl ifconfig.me 로 호스트 IP 확인 후 추가, docker exec <컨테이너> curl ifconfig.me 로 컨테이너 IP 확인 후 추가
+storage_allowed_ip_ranges = ["20.194.0.0/16", "52.231.0.0/16", "52.230.0.0/16", "40.74.0.0/16", "20.195.0.0/16"]  # + 로컬 IP 필요 시 추가
+
+# Function App 설정
+# 주의: Function App 이름도 전역적으로 고유해야 합니다.
+function_app_name = "func-durable-functions-skeleton"  # 고유한 이름으로 변경 필요
+
+# App Service Plan 설정 (컨테이너 배포 시 EP1 사용)
+app_service_plan_name = "asp-durable-functions-skeleton"
+
+# ACR / Docker (컨테이너 배포)
+# ACR 이름은 전역 고유, 5-50자 영숫자
+acr_name           = "acrdurablefuncskel"  # 고유한 이름으로 변경 필요
+docker_image_name  = "durable-functions-skeleton"
+docker_image_tag   = "latest"
+
+# Application Insights 설정
+application_insights_name = "appi-durable-functions-skeleton"
+
+# Log Analytics Workspace 설정
+log_analytics_workspace_name = "law-durable-functions-skeleton"
+
+# Azure AI Search 설정
+# 주의: Search 서비스 이름은 전역적으로 고유해야 합니다.
+search_service_name = "search-durable-skeleton"  # 고유한 이름으로 변경 필요
+
+# Azure OpenAI (Terraform 관리 - 리소스 생성)
+openai_account_name         = "oai-durable-skeleton"  # 전역 고유, 3-24자
+openai_api_version          = "2024-12-01-preview"
+openai_embedding_deployment = "text-embedding-3-large"
+openai_embedding_model      = "text-embedding-3-large"
+openai_chat_deployment      = "gpt-4o"
+openai_chat_model           = "gpt-4o"
+openai_chat_model_version   = "2024-11-20"
+
+# 태그 설정
+tags = {
+  Environment = "dev"
+  Project     = "durable-functions-skeleton"
+  ManagedBy   = "terraform"
+  Owner       = "your-team-name"
+}
