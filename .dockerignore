@@ -1,0 +1,36 @@
+# Git / IDE
+.git
+.gitignore
+.vscode
+.cursor
+
+# Local / env
+local.settings.json
+.env
+.env.*
+
+# 가상환경
+.venv
+.venv-deploy
+venv/
+env/
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.mypy_cache/
+.pytest_cache/
+
+# Terraform (이미지에 불필요)
+terraform/
+
+# 문서/테스트 (선택)
+test/
+tests/
+*.md
+!README.md
+
+# 기타
+.python-version
+.funcignore
