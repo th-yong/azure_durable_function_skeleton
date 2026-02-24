@@ -6,6 +6,7 @@ Sample HTTP Trigger for Durable Functions
 """
 
 import json
+import os
 import uuid
 from typing import Any, Dict, Mapping, cast
 
@@ -15,6 +16,117 @@ from azure.durable_functions import DurableOrchestrationClient
 from application.app import app
 from utils.log_manager import logger
 from utils.exceptions import log_exception, IndexerProcessError
+
+# 오케스트레이터·액티비티 등록 (import 시 @app 데코레이터가 실행됨)
+import orchestrators.sample_orchestrator  # noqa: F401
+import orchestrators.sample_loader_orchestrator  # noqa: F401
+import activities.sample_activity  # noqa: F401
+
+
+@app.function_name(name="http_health")
+@app.route(
+    route="health",
+    methods=["GET"],
+    auth_level=func.AuthLevel.ANONYMOUS,
+)
+def http_health(req: func.HttpRequest) -> func.HttpResponse:
+    """
+    헬스체크 엔드포인트. GET /api/health
+    - 200: 서비스 정상
+    - 503: 필수 의존성 없음(환경변수/스토리지 등)
+    """
+    checks: Dict[str, str] = {}
+    status = "healthy"
+    status_code = 200
+
+    def _mark_degraded():
+        nonlocal status
+        status = "degraded"
+
+    # --- AzureWebJobsStorage ---
+    storage = os.getenv("AzureWebJobsStorage")
+    if not storage:
+        checks["AzureWebJobsStorage"] = "missing"
+        _mark_degraded()
+    else:
+        checks["AzureWebJobsStorage"] = "ok"
+
+    # --- Blob Storage ---
+    blob_conn = os.getenv("DURABLE_AZURE_BLOB_CONN_STR") or os.getenv("durable-azure-blob-conn-str")
+    blob_cont = os.getenv("DURABLE_AZURE_BLOB_CONT_NAME") or os.getenv("durable-azure-blob-cont-name")
+
+    checks["blob_connection"] = "ok" if blob_conn else "missing"
+    checks["blob_container"] = blob_cont if blob_cont else "missing"
+    if not blob_conn:
+        _mark_degraded()
+
+    if blob_conn and blob_cont:
+        try:
+            from utils.blob_manager import BlobStorageManager
+            mgr = BlobStorageManager(conn_str=blob_conn, container_name=blob_cont)
+            mgr.container_client.get_container_properties()
+            checks["blob_reachability"] = "ok"
+        except Exception as e:
+            checks["blob_reachability"] = f"error: {str(e)[:80]}"
+            _mark_degraded()
+
+    # --- Azure AI Search ---
+    search_endpoint = os.getenv("DURABLE_AZURE_SEARCH_ENDPOINT")
+    search_credential = os.getenv("DURABLE_AZURE_SEARCH_CREDENTIAL")
+
+    if not search_endpoint or not search_credential:
+        checks["ai_search"] = "missing"
+        _mark_degraded()
+    else:
+        try:
+            import urllib.request
+            req_search = urllib.request.Request(
+                f"{search_endpoint.rstrip('/')}/servicestats?api-version=2024-07-01",
+                headers={"api-key": search_credential},
+            )
+            with urllib.request.urlopen(req_search, timeout=5) as resp:
+                checks["ai_search"] = "ok" if resp.status == 200 else f"status:{resp.status}"
+        except Exception as e:
+            checks["ai_search"] = f"error: {str(e)[:80]}"
+            _mark_degraded()
+
+    # --- Azure OpenAI ---
+    openai_endpoint = os.getenv("DURABLE_AZURE_OPENAI_ENDPOINT")
+    openai_key = os.getenv("DURABLE_AZURE_OPENAI_CREDENTIAL")
+    openai_version = os.getenv("DURABLE_AZURE_OPENAI_API_VERSION", "")
+
+    if not openai_endpoint or not openai_key:
+        checks["openai"] = "missing"
+        _mark_degraded()
+    else:
+        try:
+            import urllib.request
+            req_oai = urllib.request.Request(
+                f"{openai_endpoint.rstrip('/')}/openai/models?api-version={openai_version}",
+                headers={"api-key": openai_key},
+            )
+            with urllib.request.urlopen(req_oai, timeout=5) as resp:
+                checks["openai"] = "ok" if resp.status == 200 else f"status:{resp.status}"
+        except Exception as e:
+            checks["openai"] = f"error: {str(e)[:80]}"
+            _mark_degraded()
+
+    # --- Application Insights ---
+    appinsights = os.getenv("APPLICATIONINSIGHTS_CONNECTION_STRING")
+    checks["application_insights"] = "ok" if appinsights else "missing"
+
+    if status == "degraded":
+        status_code = 503
+
+    body = {
+        "status": status,
+        "checks": checks,
+    }
+    return func.HttpResponse(
+        json.dumps(body, ensure_ascii=False),
+        status_code=status_code,
+        mimetype="application/json",
+    )
 
 
 @app.function_name(name="http_start_sample_orchestrator")

@@ -72,8 +72,8 @@ def _save_log_to_blob(log_data: dict):
     try:
         
         blob_mgr = BlobStorageManager(
-            conn_str=os.getenv("durable-azure-blob-conn-str"),
-            container_name=os.getenv("durable-azure-blob-cont-name"),
+            conn_str=os.getenv("DURABLE_AZURE_BLOB_CONN_STR") or os.getenv("durable-azure-blob-conn-str"),
+            container_name=os.getenv("DURABLE_AZURE_BLOB_CONT_NAME") or os.getenv("durable-azure-blob-cont-name") or "documents",
         )
         
         # 파일명 결정: instance_id > document_id > general
