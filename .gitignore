@@ -98,6 +98,7 @@ celerybeat-schedule
 # Environments
 .env
 .venv
+.venv-deploy
 env/
 venv/
 ENV/
@@ -133,3 +134,13 @@ __blobstorage__
 __queuestorage__
 __azurite_db*__.json
 .python_packages
+
+# Terraform
+terraform/.terraform/
+terraform/.terraform.lock.hcl
+terraform/terraform.tfvars
+terraform/tfplan
+*.tfstate
+*.tfstate.*
+*.tfvars
+!terraform/terraform.tfvars.example
