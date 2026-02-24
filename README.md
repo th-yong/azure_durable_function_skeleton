@@ -1,6 +1,19 @@
 # Azure Durable Functions Skeleton
 
-Azure Durable Functions를 사용한 범용 워크플로우 오케스트레이션 스켈레톤 프로젝트입니다.
+
+## 프로젝트 목적
+
+이 프로젝트는 **AI 프롬프트 기반으로 빠르게 Azure Durable Functions 프로젝트를 구축**할 수 있도록 돕는 범용 skeleton 구조를 제공합니다. 
+
+### 주요 사용 시나리오
+
+1. **새로운 Durable Functions 프로젝트 시작**: 이 skeleton을 기반으로 AI에게 프롬프트를 제공하여 프로젝트를 빠르게 생성
+2. **표준화된 아키텍처**: 3-Tier 구조(Main Orchestrator → Sub Orchestrator → Activity)를 따르는 일관된 프로젝트 구조
+3. **인프라 자동화**: Terraform을 통한 Azure 리소스 자동 생성 및 배포
+
+### AI 프롬프트 활용 방법
+
+이 skeleton을 사용하여 새 프로젝트를 생성할 때는 [PROMPT_GUIDE.md](PROMPT_GUIDE.md)를 참고하여 AI에게 제공할 프롬프트를 작성하세요. 자세한 가이드는 해당 문서를 확인해주세요.
 
 ## 개요
 
@@ -19,24 +32,39 @@ Azure Durable Functions를 사용한 범용 워크플로우 오케스트레이�
 ```
 azure_durable_function_skeleton/
 ├── activities/              # Activity 함수들 (실제 작업 수행)
-│   └── sample_activity.py
+│   └── sample_activity.py  # 샘플 Activity 함수 (비즈니스 로직 구현 참고용)
 ├── application/            # 애플리케이션 설정
-│   ├── app.py             # Durable Functions 앱 설정
-│   └── env_loader.py      # 환경 변수 로더 (Key Vault 지원)
+│   ├── app.py             # Durable Functions 앱 설정 및 재시도 옵션
+│   └── env_loader.py      # 환경 변수 로더
 ├── orchestrators/          # Orchestrator 함수들
-│   ├── sample_orchestrator.py        # Main Orchestrator
-│   └── sample_loader_orchestrator.py # Sub Orchestrator
+│   ├── sample_orchestrator.py        # Main Orchestrator (YAML 플랜 기반 단계 실행)
+│   └── sample_loader_orchestrator.py # Sub Orchestrator (Activity 호출)
 ├── plans/                  # YAML 플랜 파일들
-│   └── sample_plan.yml
+│   └── sample_plan.yml     # 워크플로우 단계 정의 (category_code_orchestrator.yml 형식)
+├── scripts/                # 배포·로컬 실행·로그 스크립트
+│   ├── deploy-docker.sh   # Azure Docker 배포
+│   ├── run-docker-local.sh # 로컬 Docker 테스트
+│   ├── show-logs.sh       # Function App 로그 스트리밍
+│   └── README.md          # 스크립트 사용법
+├── terraform/              # Terraform 인프라 코드
+│   ├── main.tf            # Azure 리소스 정의
+│   ├── variables.tf       # 입력 변수 정의
+│   ├── outputs.tf         # 출력값 정의
+│   ├── terraform.tfvars.example  # 예제 변수 파일
+│   └── README.md          # Terraform 사용 가이드
 ├── utils/                  # 유틸리티 모듈
 │   ├── blob_manager.py     # Azure Blob Storage 관리
-│   ├── exceptions.py       # 예외 처리 클래스
-│   ├── log_manager.py      # 로깅 관리
+│   ├── exceptions.py       # 표준화된 예외 처리 클래스
+│   ├── log_manager.py      # 로깅 관리 (Application Insights 연동)
 │   └── template_manager.py # 템플릿 해석 및 플랜 로딩
-├── function_app.py         # HTTP 트리거 엔드포인트
+├── function_app.py         # HTTP 트리거 엔드포인트 (오케스트레이터 시작)
 ├── host.json               # Azure Functions 호스트 설정
 ├── local.settings.json     # 로컬 개발 환경 설정
-└── pyproject.toml          # 프로젝트 의존성
+├── .env.sample             # 환경 변수 샘플 파일
+├── pyproject.toml          # 프로젝트 의존성
+├── PROMPT_GUIDE.md         # AI 프롬프트 가이드
+├── DEPLOYMENT.md           # 배포 개요 (Docker 위주)
+└── DOCKER_DEPLOYMENT.md    # Docker 배포 상세
 ```
 
 ## 아키텍처
@@ -92,61 +120,26 @@ uv sync
 
 ### 환경 변수 설정
 
-`.env.sample` 파일을 참고하여 환경 변수를 설정합니다. 로컬 개발 시에는 `.env` 파일을 생성하고, Azure Functions 배포 시에는 `local.settings.json`의 `Values` 섹션에 설정합니다.
+환경 변수 설정은 **로컬 개발**과 **프로덕션 배포**에서 다르게 관리됩니다.
 
-`.env.sample` 파일 내용:
+#### 로컬 개발 환경
 
-```bash
-# 자동으로 Azure에서 정의되는 설정 (App Service/Azure Functions 플랫폼)
-WEBSITE_HOSTNAME=localhost:7071
-AzureWebJobsStorage="UseDevelopmentStorage=true;DevelopmentStorageProxyUri=http://host.docker.internal:10000"
-APPLICATIONINSIGHTS_CONNECTION_STRING=""
+로컬 개발 시에는 `.env` 파일을 사용합니다:
 
-# Azure Key Vault 설정
-# Key Vault URL (선택사항: 설정하지 않으면 Key Vault에서 환경변수를 가져오지 않습니다)
-KEYVAULT_URL=""
+1. `.env.sample` 파일을 복사하여 `.env` 파일 생성:
+   ```bash
+   cp .env.sample .env
+   ```
 
-# Azure Blob Storage 설정
-durable-azure-blob-conn-str=""
-durable-azure-blob-cont-name=""
-durable-azure-blob-api-key=""
+2. `.env` 파일에 실제 값 입력
 
-# Azure Search 설정
-durable-azure-search-endpoint=""
-durable-azure-search-api-key=""
+3. `local.settings.json`은 로컬 개발 시 Azure Functions Core Tools가 사용하는 설정 파일입니다. `.env.sample`을 복사해 `.env`를 만들고, 필요한 값을 채우세요. 로컬 Docker 테스트 시에는 Terraform output으로 값을 채울 수 있습니다 (아래 "로컬 개발" 참고).
 
-# Azure OpenAI 설정
-durable-azure-openai-endpoint=""
-durable-azure-openai-key=""
-durable-azure-openai-api-version=""
-durable-azure-openai-embedding-deployment=""
-durable-azure-openai-document-search-deployment=""
-durable-azure-openai-deployment=""
-```
+환경 변수 이름은 **DURABLE_AZURE_*** 형식을 사용합니다. 샘플은 [.env.sample](.env.sample)을 참고하세요.
 
-`local.settings.json` 형식:
+#### 프로덕션 배포 환경
 
-```json
-{
-  "Values": {
-    "WEBSITE_HOSTNAME": "localhost:7071",
-    "AzureWebJobsStorage": "UseDevelopmentStorage=true;DevelopmentStorageProxyUri=http://host.docker.internal:10000",
-    "APPLICATIONINSIGHTS_CONNECTION_STRING": "",
-    "KEYVAULT_URL": "",
-    "durable-azure-blob-conn-str": "",
-    "durable-azure-blob-cont-name": "",
-    "durable-azure-blob-api-key": "",
-    "durable-azure-search-endpoint": "",
-    "durable-azure-search-api-key": "",
-    "durable-azure-openai-endpoint": "",
-    "durable-azure-openai-key": "",
-    "durable-azure-openai-api-version": "",
-    "durable-azure-openai-embedding-deployment": "",
-    "durable-azure-openai-document-search-deployment": "",
-    "durable-azure-openai-deployment": ""
-  }
-}
-```
+프로덕션에서는 **Terraform**이 Function App의 App Settings에 Storage·OpenAI·Search·Application Insights 등을 직접 주입합니다. Key Vault는 사용하지 않습니다. 배포는 Docker만 사용하며 [DEPLOYMENT.md](DEPLOYMENT.md) 및 [DOCKER_DEPLOYMENT.md](DOCKER_DEPLOYMENT.md)를 참고하세요.
 
 ## 사용 방법
 
@@ -203,15 +196,29 @@ orchestrator_input:
 
 ## 로컬 개발
 
-### Azure Functions Core Tools 실행
+### 로컬 실행 방법
+
+**1) Docker로 실행 (권장, Azurite 불필요)**
+
+```bash
+./scripts/run-docker-local.sh
+```
+
+- 프로젝트 루트에서 실행. `.env`가 있으면 사용하고, 없으면 **terraform output**으로 Storage/OpenAI/Search/Application Insights 값을 채워서 컨테이너를 띄웁니다. `terraform apply` 후 실행하면 Azurite 없이 실제 Azure 리소스로 테스트할 수 있습니다.
+- 헬스: `http://localhost:80/api/health`  
+  로그: `docker logs -f durable-functions-skeleton-local`
+
+**2) Azure Functions Core Tools로 실행**
 
 ```bash
 func start
 ```
 
+- 로컬에서 7071 포트로 실행. `.env` 또는 `local.settings.json`의 Values에 환경 변수를 설정해야 합니다.
+
 ### 로컬 스토리지 (Azurite)
 
-로컬 개발 시 Azurite를 사용하여 Azure Storage를 에뮬레이션할 수 있습니다:
+`func start` 사용 시 Azurite로 Azure Storage를 에뮬레이션할 수 있습니다:
 
 ```bash
 azurite --silent --location ./__azurite_db --debug ./__azurite_db/debug.log
@@ -290,8 +297,52 @@ except IndexerProcessError:
 1. `plans/` 폴더에 `{category_code}_orchestrator.yml` 파일 생성
 2. Main orchestrator에서 해당 플랜 자동 로딩
 
+## 인프라 생성 및 배포
+
+### Terraform을 통한 인프라 생성
+
+이 프로젝트는 Terraform을 사용하여 Azure 리소스를 자동으로 생성합니다. 배포는 **Docker만** 사용합니다.
+
+- [terraform/README.md](terraform/README.md): Terraform 사용 가이드  
+- [DEPLOYMENT.md](DEPLOYMENT.md): 배포 개요  
+- [DOCKER_DEPLOYMENT.md](DOCKER_DEPLOYMENT.md): Docker 배포 상세  
+- [scripts/README.md](scripts/README.md): 배포·로컬 실행 스크립트
+
+### 빠른 시작
+
+```bash
+uv sync
+cd terraform && cp terraform.tfvars.example terraform.tfvars
+# terraform.tfvars 편집 후
+terraform init && terraform plan && terraform apply
+
+# 로컬 Docker 테스트
+./scripts/run-docker-local.sh
+
+# Azure 배포
+./scripts/deploy-docker.sh
+
+# 로그 확인
+./scripts/show-logs.sh
+```
+
+자세한 배포 절차는 [DEPLOYMENT.md](DEPLOYMENT.md)와 [DOCKER_DEPLOYMENT.md](DOCKER_DEPLOYMENT.md)를 참고하세요.
+
+## 이 Skeleton으로 새 프로젝트 생성하기
+
+이 skeleton을 기반으로 새로운 프로젝트를 생성할 때는 다음 단계를 따르세요:
+
+1. **이 skeleton을 복사하거나 포크**
+2. **프로젝트 요구사항 정의**: 비즈니스 로직, Activity 함수, Orchestrator 구조 등
+3. **AI 프롬프트 작성**: [PROMPT_GUIDE.md](PROMPT_GUIDE.md)를 참고하여 AI에게 제공할 프롬프트 작성
+4. **AI와 협업하여 구현**: 프롬프트를 제공하고 AI가 코드를 생성하도록 안내
+5. **테스트 및 배포**: 로컬 테스트 후 Terraform으로 인프라 생성 및 배포
+
+자세한 프롬프트 작성 가이드는 [PROMPT_GUIDE.md](PROMPT_GUIDE.md)를 참고하세요.
+
 ## 참고사항
 
 - 이 프로젝트는 범용 skeleton 구조를 제공하며, 특정 비즈니스 로직은 구현하지 않습니다
 - 실제 프로젝트에서는 `sample_*` 파일들을 참고하여 필요한 기능을 구현하세요
 - 로깅은 Application Insights와 연동되며, `APPLICATIONINSIGHTS_CONNECTION_STRING` 환경 변수가 필요합니다
+- Terraform을 사용하여 인프라를 생성하면 필요한 Azure 리소스가 자동으로 생성됩니다
