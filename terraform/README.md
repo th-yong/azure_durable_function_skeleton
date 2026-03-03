@@ -30,6 +30,10 @@
 
 루트에는 모듈 조합과 `azurerm_storage_account_network_rules.storage_lockdown`(Function App/VNet 통합 이후 적용)만 남겨 두었습니다.
 
+## 인프라 다이어그램
+
+![Terraform Infrastructure](./infra.arch.rg.detail.svg)
+
 ## 사전 요구사항
 
 - [Terraform](https://www.terraform.io/downloads) >= 1.0
@@ -58,8 +62,8 @@ terraform apply  # 실행 (yes 입력 또는 -auto-approve)
 
 ### 3. 출력값 활용
 
-- **Docker 배포**: `./scripts/deploy-docker.sh` 가 `terraform output` 으로 ACR/Function App 이름을 읽습니다.
-- **로컬 Docker 테스트**: `./scripts/run-docker-local.sh` 가 Storage/OpenAI/Search/Application Insights 값을 `terraform output` 으로 채웁니다.
+- **Docker 배포**: `../scripts/deploy-docker.sh` 가 `terraform output` 으로 ACR/Function App 이름을 읽습니다.
+- **로컬 Docker 테스트**: `../scripts/run-docker-local.sh` 가 Storage/OpenAI/Search/Application Insights 값을 `terraform output` 으로 채웁니다.
 
 주요 출력 예시:
 
@@ -91,4 +95,4 @@ terraform output -raw application_insights_connection_string  # sensitive
 ## 참고
 
 - 배포 절차 전체: 프로젝트 루트 [DEPLOYMENT.md](../DEPLOYMENT.md), [DOCKER_DEPLOYMENT.md](../DOCKER_DEPLOYMENT.md)
-- Docker 한 번에 배포: `./scripts/deploy-docker.sh`
+- Docker 한 번에 배포: `../scripts/deploy-docker.sh`
