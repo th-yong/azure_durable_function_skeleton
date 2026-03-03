@@ -17,6 +17,19 @@
 
 **리소스 그룹**: 생성하지 않음. `resource_group_name` 에 지정한 기존 리소스 그룹에 위 리소스들이 배포됩니다.
 
+## 모듈 구조
+
+- `modules/network`: VNet + Function App 통합 서브넷
+- `modules/storage`: Storage Account + Blob 컨테이너
+- `modules/monitoring`: Log Analytics + Application Insights
+- `modules/search`: Azure AI Search
+- `modules/openai`: (옵션) Azure OpenAI + 배포
+- `modules/acr`: Azure Container Registry
+- `modules/compute`: App Service Plan
+- `modules/function_app`: Linux Function App + VNet 통합 + AcrPull 역할 할당
+
+루트에는 모듈 조합과 `azurerm_storage_account_network_rules.storage_lockdown`(Function App/VNet 통합 이후 적용)만 남겨 두었습니다.
+
 ## 사전 요구사항
 
 - [Terraform](https://www.terraform.io/downloads) >= 1.0

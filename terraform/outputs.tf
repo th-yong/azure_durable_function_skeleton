@@ -8,33 +8,33 @@ output "resource_group_name" {
 
 output "function_app_name" {
   description = "Function App 이름"
-  value       = azurerm_linux_function_app.func.name
+  value       = module.function_app.function_app_name
 }
 
 output "acr_name" {
   description = "Azure Container Registry 이름"
-  value       = azurerm_container_registry.acr.name
+  value       = module.acr.acr_name
 }
 
 output "acr_login_server" {
   description = "ACR 로그인 서버 (docker push 시 사용)"
-  value       = azurerm_container_registry.acr.login_server
+  value       = module.acr.acr_login_server
 }
 
 output "docker_image_full" {
   description = "전체 Docker 이미지 주소 (예: acr.azurecr.io/durable-functions-skeleton:latest)"
-  value       = "${azurerm_container_registry.acr.login_server}/${var.docker_image_name}:${var.docker_image_tag}"
+  value       = "${module.acr.acr_login_server}/${var.docker_image_name}:${var.docker_image_tag}"
 }
 
 output "storage_account_connection_string" {
   description = "Storage 계정 연결 문자열 (AzureWebJobsStorage, Blob)"
-  value       = azurerm_storage_account.storage.primary_connection_string
+  value       = module.storage.storage_primary_connection_string
   sensitive   = true
 }
 
 output "application_insights_connection_string" {
   description = "Application Insights 연결 문자열"
-  value       = azurerm_application_insights.appinsights.connection_string
+  value       = module.monitoring.application_insights_connection_string
   sensitive   = true
 }
 
@@ -43,12 +43,12 @@ output "application_insights_connection_string" {
 # -----------------------------------------------------------------------------
 output "search_service_name" {
   description = "Azure AI Search 서비스 이름"
-  value       = azurerm_search_service.search.name
+  value       = module.search.search_service_name
 }
 
 output "search_admin_key" {
   description = "Azure AI Search 관리자 키"
-  value       = azurerm_search_service.search.primary_key
+  value       = module.search.search_primary_key
   sensitive   = true
 }
 
@@ -57,12 +57,12 @@ output "search_admin_key" {
 # -----------------------------------------------------------------------------
 output "openai_endpoint" {
   description = "Azure OpenAI 엔드포인트"
-  value       = var.create_openai ? azurerm_cognitive_account.openai[0].endpoint : null
+  value       = module.openai.openai_endpoint
 }
 
 output "openai_primary_key" {
   description = "Azure OpenAI Primary Key"
-  value       = var.create_openai ? azurerm_cognitive_account.openai[0].primary_access_key : null
+  value       = module.openai.openai_primary_key
   sensitive   = true
 }
 
@@ -86,10 +86,10 @@ output "openai_embedding_deployment_name" {
 # -----------------------------------------------------------------------------
 output "function_app_url" {
   description = "Function App 기본 URL"
-  value       = "https://${azurerm_linux_function_app.func.default_hostname}"
+  value       = "https://${module.function_app.function_app_default_hostname}"
 }
 
 output "health_url" {
   description = "헬스체크 URL"
-  value       = "https://${azurerm_linux_function_app.func.default_hostname}/api/health"
+  value       = "https://${module.function_app.function_app_default_hostname}/api/health"
 }
