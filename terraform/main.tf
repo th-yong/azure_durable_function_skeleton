@@ -1,223 +1,272 @@
+# -----------------------------------------------------------------------------
+# Provider
+# -----------------------------------------------------------------------------
 terraform {
-  required_version = ">= 1.0"
-
   required_providers {
     azurerm = {
       source  = "hashicorp/azurerm"
       version = "~> 3.0"
     }
+    azapi = {
+      source  = "Azure/azapi"
+      version = "~> 2.0"
+    }
   }
+  required_version = ">= 1.0"
 }
 
 provider "azurerm" {
-  features {
-    resource_group {
-      prevent_deletion_if_contains_resources = false
-    }
-    cognitive_account {
-      purge_soft_delete_on_destroy = false
+  features {}
+}
+
+provider "azapi" {}
+
+# -----------------------------------------------------------------------------
+# 기존 리소스 그룹 사용 (생성하지 않음)
+# -----------------------------------------------------------------------------
+# 리소스는 var.resource_group_name, var.location 으로 기존 RG에 배포됩니다.
+
+# -----------------------------------------------------------------------------
+# VNet + 서브넷 (Function App VNet 통합 → Storage 403 방지)
+# -----------------------------------------------------------------------------
+resource "azurerm_virtual_network" "vnet" {
+  name                = "vnet-${var.project_name}-${var.environment}"
+  resource_group_name = var.resource_group_name
+  location            = var.location
+  address_space       = [var.function_app_vnet_address_space]
+}
+
+resource "azurerm_subnet" "func_integration" {
+  name                 = "snet-func-integration"
+  resource_group_name  = var.resource_group_name
+  virtual_network_name = azurerm_virtual_network.vnet.name
+  address_prefixes     = [var.function_app_subnet_address_prefix]
+  service_endpoints    = ["Microsoft.Storage"]
+
+  delegation {
+    name = "Microsoft.Web.serverFarms"
+    service_delegation {
+      name    = "Microsoft.Web/serverFarms"
+      actions = ["Microsoft.Network/virtualNetworks/subnets/action"]
     }
   }
 }
 
-# 기존 리소스 그룹 참조 (새로 생성하지 않음)
-data "azurerm_resource_group" "main" {
-  name = var.resource_group_name
-}
-
-# Storage Account (Function App 및 Durable Functions 상태 저장용)
-# default_action=Allow: Function App 등 모든 클라이언트 접근 가능.
-# default_action=Deny: ip_rules / storage_vnet_subnet_ids만 허용 (정책 준수 시 tfvars에서 storage_network_default_action = "Deny" 설정).
-resource "azurerm_storage_account" "main" {
-  name                     = var.storage_account_name
-  resource_group_name      = data.azurerm_resource_group.main.name
-  location                 = data.azurerm_resource_group.main.location
+# -----------------------------------------------------------------------------
+# Storage Account (Durable Functions + Blob)
+# -----------------------------------------------------------------------------
+resource "azurerm_storage_account" "storage" {
+  name                     = replace("st${var.project_name}${var.environment}", "-", "")
+  resource_group_name      = var.resource_group_name
+  location                 = var.location
   account_tier             = "Standard"
   account_replication_type = "LRS"
-
-  network_rules {
-    default_action              = var.storage_network_default_action
-    bypass                      = ["AzureServices"]
-    ip_rules                    = var.storage_allowed_ip_ranges
-    virtual_network_subnet_ids  = var.storage_vnet_subnet_ids
-  }
-
-  tags = var.tags
+  min_tls_version          = "TLS1_2"
 }
 
-# Log Analytics Workspace (Application Insights 백엔드)
-resource "azurerm_log_analytics_workspace" "main" {
-  name                = var.log_analytics_workspace_name
-  location            = data.azurerm_resource_group.main.location
-  resource_group_name = data.azurerm_resource_group.main.name
+resource "azurerm_storage_container" "blob" {
+  name                  = "documents"
+  storage_account_name  = azurerm_storage_account.storage.name
+  container_access_type = "private"
+}
+
+# -----------------------------------------------------------------------------
+# Application Insights
+# -----------------------------------------------------------------------------
+resource "azurerm_log_analytics_workspace" "law" {
+  name                = "law-${var.project_name}-${var.environment}"
+  resource_group_name = var.resource_group_name
+  location            = var.location
   sku                 = "PerGB2018"
   retention_in_days   = 30
-
-  tags = var.tags
 }
 
-# Application Insights
-resource "azurerm_application_insights" "main" {
-  name                = var.application_insights_name
-  location            = data.azurerm_resource_group.main.location
-  resource_group_name = data.azurerm_resource_group.main.name
-  workspace_id        = azurerm_log_analytics_workspace.main.id
-  application_type    = "web"
-
-  tags = var.tags
+resource "azurerm_application_insights" "appinsights" {
+  name                = "appi-${var.project_name}-${var.environment}"
+  resource_group_name = var.resource_group_name
+  location            = var.location
+  workspace_id        = azurerm_log_analytics_workspace.law.id
+  application_type    = "other"
 }
 
-# Azure AI Search
-resource "azurerm_search_service" "main" {
-  name                = var.search_service_name
-  resource_group_name = data.azurerm_resource_group.main.name
-  location            = data.azurerm_resource_group.main.location
-  sku                 = "basic"
-
-  tags = var.tags
+# -----------------------------------------------------------------------------
+# Azure AI Search (항상 생성)
+# -----------------------------------------------------------------------------
+resource "azurerm_search_service" "search" {
+  name                = "src-${var.project_name}-${var.environment}"
+  resource_group_name = var.resource_group_name
+  location            = var.location
+  sku                 = var.search_sku
 }
 
-# Azure OpenAI
+# -----------------------------------------------------------------------------
+# Azure OpenAI (선택)
+# -----------------------------------------------------------------------------
 resource "azurerm_cognitive_account" "openai" {
-  name                  = var.openai_account_name
-  location              = data.azurerm_resource_group.main.location
-  resource_group_name   = data.azurerm_resource_group.main.name
-  kind                  = "OpenAI"
-  sku_name              = var.openai_sku
-  custom_subdomain_name = var.openai_account_name
-
-  tags = var.tags
+  count               = var.create_openai ? 1 : 0
+  name                = "oai-${var.project_name}-${var.environment}"
+  resource_group_name = var.resource_group_name
+  location            = var.location
+  kind                = "OpenAI"
+  sku_name            = var.openai_sku
 }
 
-resource "azurerm_cognitive_deployment" "embedding" {
-  name                 = var.openai_embedding_deployment
-  cognitive_account_id = azurerm_cognitive_account.openai.id
+# 채팅 배포: API 2024-10-01 + GlobalStandard SKU 사용 (koreacentral 등 전 리전 지원)
+resource "azapi_resource" "openai_chat" {
+  count     = var.create_openai ? 1 : 0
+  type      = "Microsoft.CognitiveServices/accounts/deployments@2024-10-01"
+  parent_id = azurerm_cognitive_account.openai[0].id
+  name      = var.openai_chat_deployment_name
+  body = {
+    sku = {
+      name     = var.openai_chat_deployment_sku
+      capacity = var.openai_chat_scale_capacity
+    }
+    properties = {
+      model = {
+        format  = "OpenAI"
+        name    = var.openai_chat_model
+        version = var.openai_chat_model_version
+      }
+    }
+  }
+}
 
+resource "azurerm_cognitive_deployment" "openai_embedding" {
+  count                = var.create_openai ? 1 : 0
+  name                 = var.openai_embedding_deployment_name
+  cognitive_account_id = azurerm_cognitive_account.openai[0].id
   model {
     format  = "OpenAI"
     name    = var.openai_embedding_model
-    version = "1"
+    version = var.openai_embedding_model_version
   }
-
   scale {
-    type     = "Standard"
-    capacity = 120
+    type     = var.openai_embedding_scale_type
+    capacity = var.openai_embedding_scale_capacity
   }
 }
 
-resource "azurerm_cognitive_deployment" "chat" {
-  name                 = var.openai_chat_deployment
-  cognitive_account_id = azurerm_cognitive_account.openai.id
-
-  model {
-    format  = "OpenAI"
-    name    = var.openai_chat_model
-    version = var.openai_chat_model_version
-  }
-
-  scale {
-    type     = "GlobalStandard"
-    capacity = 150
-  }
-
-  depends_on = [azurerm_cognitive_deployment.embedding]
-}
-
-# Function App용 Managed Identity
-resource "azurerm_user_assigned_identity" "function_app" {
-  name                = "${var.function_app_name}-identity"
-  location            = data.azurerm_resource_group.main.location
-  resource_group_name = data.azurerm_resource_group.main.name
-
-  tags = var.tags
-}
-
-# Azure Container Registry (Docker 이미지 저장)
-resource "azurerm_container_registry" "main" {
+# -----------------------------------------------------------------------------
+# Azure Container Registry
+# -----------------------------------------------------------------------------
+resource "azurerm_container_registry" "acr" {
   name                = var.acr_name
-  resource_group_name = data.azurerm_resource_group.main.name
-  location            = data.azurerm_resource_group.main.location
-  sku                 = "Basic"
+  resource_group_name = var.resource_group_name
+  location            = var.location
+  sku                 = var.acr_sku
   admin_enabled       = false
-
-  tags = var.tags
 }
 
-# Function App Managed Identity에 ACR AcrPull 부여 (비밀 없이 이미지 풀)
-resource "azurerm_role_assignment" "function_app_acr_pull" {
-  scope                = azurerm_container_registry.main.id
-  role_definition_name = "AcrPull"
-  principal_id         = azurerm_user_assigned_identity.function_app.principal_id
-}
-
-# App Service Plan (커스텀 컨테이너는 Consumption 미지원 → Elastic Premium)
-resource "azurerm_service_plan" "main" {
-  name                = var.app_service_plan_name
-  location            = data.azurerm_resource_group.main.location
-  resource_group_name = data.azurerm_resource_group.main.name
+# -----------------------------------------------------------------------------
+# App Service Plan (Elastic Premium - Docker 지원)
+# -----------------------------------------------------------------------------
+resource "azurerm_service_plan" "plan" {
+  name                = "asp-${var.project_name}-${var.environment}"
+  resource_group_name = var.resource_group_name
+  location            = var.location
   os_type             = "Linux"
-  sku_name            = "EP1" # Elastic Premium (컨테이너 지원)
-
-  tags = var.tags
+  sku_name            = var.app_service_plan_sku
 }
 
-# Function App (ACR Docker 이미지로 배포, Managed Identity로 ACR 풀)
-resource "azurerm_linux_function_app" "main" {
-  name                = var.function_app_name
-  location            = data.azurerm_resource_group.main.location
-  resource_group_name = data.azurerm_resource_group.main.name
-  service_plan_id     = azurerm_service_plan.main.id
-
-  storage_account_name       = azurerm_storage_account.main.name
-  storage_account_access_key = azurerm_storage_account.main.primary_access_key
+# -----------------------------------------------------------------------------
+# Function App (Linux, Docker)
+# -----------------------------------------------------------------------------
+resource "azurerm_linux_function_app" "func" {
+  name                       = "func-${var.project_name}-${var.environment}"
+  resource_group_name        = var.resource_group_name
+  location                   = var.location
+  service_plan_id            = azurerm_service_plan.plan.id
+  storage_account_name       = azurerm_storage_account.storage.name
+  storage_account_access_key = azurerm_storage_account.storage.primary_access_key
 
   identity {
-    type         = "UserAssigned"
-    identity_ids = [azurerm_user_assigned_identity.function_app.id]
+    type = "SystemAssigned"
   }
 
   site_config {
-    application_insights_connection_string = azurerm_application_insights.main.connection_string
-    application_insights_key               = azurerm_application_insights.main.instrumentation_key
+    container_registry_use_managed_identity = true
 
-    # ACR 풀에 Managed Identity 사용
-    container_registry_use_managed_identity       = true
-    container_registry_managed_identity_client_id = azurerm_user_assigned_identity.function_app.client_id
-
-    # Elastic Premium(EP1): Always Ready 최소 인스턴스 1 필요 (0이면 400 Bad Request)
-    elastic_instance_minimum = 1
-
-    always_on = false
-
-    # CORS: 모든 오리진 허용 (필요 시 변수로 제한)
-    cors {
-      allowed_origins     = ["*"]
-      support_credentials = false
+    application_stack {
+      docker {
+        registry_url = "https://${azurerm_container_registry.acr.login_server}"
+        image_name   = var.docker_image_name
+        image_tag    = var.docker_image_tag
+      }
     }
+    application_insights_connection_string = azurerm_application_insights.appinsights.connection_string
+    application_insights_key               = azurerm_application_insights.appinsights.instrumentation_key
+    ftps_state                             = "Disabled"
+    minimum_tls_version                    = "1.2"
   }
 
-  app_settings = {
-    "FUNCTIONS_WORKER_RUNTIME"                 = "python"
-    "AzureWebJobsStorage"                      = azurerm_storage_account.main.primary_connection_string
-    "APPLICATIONINSIGHTS_CONNECTION_STRING"    = azurerm_application_insights.main.connection_string
-    "DOCKER_REGISTRY_SERVER_URL"               = "https://${azurerm_container_registry.main.login_server}"
-    "DOCKER_CUSTOM_IMAGE_NAME"                 = "${azurerm_container_registry.main.login_server}/${var.docker_image_name}:${var.docker_image_tag}"
-    # Blob Storage
-    "DURABLE_AZURE_BLOB_CONN_STR"             = azurerm_storage_account.main.primary_connection_string
-    "DURABLE_AZURE_BLOB_CONT_NAME"            = "documents"
-    # Azure AI Search
-    "DURABLE_AZURE_SEARCH_ENDPOINT"            = "https://${azurerm_search_service.main.name}.search.windows.net"
-    "DURABLE_AZURE_SEARCH_CREDENTIAL"         = azurerm_search_service.main.primary_key
-    # Azure OpenAI
-    "DURABLE_AZURE_OPENAI_ENDPOINT"             = azurerm_cognitive_account.openai.endpoint
-    "DURABLE_AZURE_OPENAI_CREDENTIAL"           = azurerm_cognitive_account.openai.primary_access_key
-    "DURABLE_AZURE_OPENAI_API_VERSION"          = var.openai_api_version
-    "DURABLE_AZURE_OPENAI_EMBEDDING_DEPLOYMENT" = azurerm_cognitive_deployment.embedding.name
-    "DURABLE_AZURE_OPENAI_DEPLOYMENT"           = azurerm_cognitive_deployment.chat.name
-  }
+  app_settings = merge(
+    {
+      "AzureWebJobsStorage"                 = azurerm_storage_account.storage.primary_connection_string
+      "AzureWebJobsDataStorage"             = azurerm_storage_account.storage.primary_connection_string
+      "FUNCTIONS_WORKER_RUNTIME"            = "python"
+      "PYTHON_ISOLATE_WORKER_DEPENDENCIES"  = "1"
+      "DURABLE_AZURE_BLOB_CONN_STR"         = azurerm_storage_account.storage.primary_connection_string
+      "DURABLE_AZURE_BLOB_CONT_NAME"        = azurerm_storage_container.blob.name
+      "DURABLE_AZURE_SEARCH_ENDPOINT"       = "https://${azurerm_search_service.search.name}.search.windows.net"
+      "DURABLE_AZURE_SEARCH_CREDENTIAL"     = azurerm_search_service.search.primary_key
+      "WEBSITES_ENABLE_APP_SERVICE_STORAGE" = "false"
+      "DOCKER_REGISTRY_SERVER_URL"          = "https://${azurerm_container_registry.acr.login_server}"
+    },
+    var.create_openai ? {
+      "DURABLE_AZURE_OPENAI_ENDPOINT"             = azurerm_cognitive_account.openai[0].endpoint
+      "DURABLE_AZURE_OPENAI_CREDENTIAL"           = azurerm_cognitive_account.openai[0].primary_access_key
+      "DURABLE_AZURE_OPENAI_API_VERSION"          = var.openai_api_version
+      "DURABLE_AZURE_OPENAI_DEPLOYMENT"           = var.openai_chat_deployment_name
+      "DURABLE_AZURE_OPENAI_EMBEDDING_DEPLOYMENT" = var.openai_embedding_deployment_name
+    } : {}
+  )
 
-  tags = var.tags
+  lifecycle {
+    ignore_changes = [
+      app_settings["DOCKER_REGISTRY_SERVER_USERNAME"],
+      app_settings["DOCKER_REGISTRY_SERVER_PASSWORD"],
+      site_config[0].application_stack[0].docker[0].image_name,
+      site_config[0].application_stack[0].docker[0].image_tag,
+    ]
+  }
 }
 
-# 현재 Azure 클라이언트 설정 (tenant_id 등)
-data "azurerm_client_config" "current" {}
+# Function App VNet 통합 (아웃바운드가 서브넷으로 나가 Storage 접근 허용)
+resource "azurerm_app_service_virtual_network_swift_connection" "func_vnet" {
+  app_service_id = azurerm_linux_function_app.func.id
+  subnet_id      = azurerm_subnet.func_integration.id
+}
+
+# Storage 네트워크 잠금은 Function App 생성 + VNet 통합 이후 적용
+# (초기 생성 시 Azure Files share 생성 403 방지)
+resource "azurerm_storage_account_network_rules" "storage_lockdown" {
+  storage_account_id = azurerm_storage_account.storage.id
+  default_action     = "Deny"
+  bypass             = ["AzureServices"]
+
+  ip_rules = concat(
+    var.storage_allowed_ip_ranges,
+    var.storage_allow_app_service_cidrs,
+    var.storage_allow_all_for_bootstrap ? ["20.0.0.0/8", "40.0.0.0/8", "52.0.0.0/8"] : []
+  )
+  virtual_network_subnet_ids = concat(var.storage_virtual_network_subnet_ids, [azurerm_subnet.func_integration.id])
+
+  depends_on = [
+    azurerm_app_service_virtual_network_swift_connection.func_vnet
+  ]
+}
+
+# ACR Pull을 Function App Managed Identity에 부여
+resource "azurerm_role_assignment" "acr_pull" {
+  scope                = azurerm_container_registry.acr.id
+  role_definition_name = "AcrPull"
+  principal_id         = azurerm_linux_function_app.func.identity[0].principal_id
+}
+
+# -----------------------------------------------------------------------------
+# Azure OpenAI / Search 연결 (선택 리소스 생성 시 App Settings에 주입)
+# -----------------------------------------------------------------------------
+# OpenAI·Search는 선택 리소스이므로 출력만 하고, 배포 스크립트/로컬에서
+# terraform output으로 주입하거나, 필요 시 여기서 동적 app_settings 추가 가능
+# (동적 블록은 복잡하므로 outputs + run-docker-local.sh / 수동 설정 활용)

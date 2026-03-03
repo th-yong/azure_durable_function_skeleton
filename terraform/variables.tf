@@ -1,80 +1,88 @@
+# -----------------------------------------------------------------------------
+# 공통
+# -----------------------------------------------------------------------------
 variable "resource_group_name" {
-  description = "Azure Resource Group 이름 (기존 RG 사용)"
+  description = "기존 리소스 그룹 이름 (Terraform은 생성하지 않고 이 RG에 리소스만 배포)"
   type        = string
   default     = "toolcalling-finetunn-a89a8649-272-rg001"
 }
 
+variable "environment" {
+  description = "환경 이름 (예: dev, staging, prod)"
+  type        = string
+  default     = "dev"
+}
+
 variable "location" {
-  description = "Azure 리소스가 생성될 지역"
+  description = "Azure 리소스 배포 지역"
   type        = string
   default     = "koreacentral"
 }
 
-variable "storage_account_name" {
-  description = "Storage Account 이름 (소문자, 숫자만 가능, 3-24자)"
+variable "project_name" {
+  description = "프로젝트/서비스 이름 (리소스 이름 접두사)"
   type        = string
-  default     = "stdurablefuncskeleton"
-
-  validation {
-    condition     = can(regex("^[a-z0-9]{3,24}$", var.storage_account_name))
-    error_message = "Storage Account 이름은 소문자와 숫자만 사용 가능하며, 3-24자여야 합니다."
-  }
+  default     = "durable-fn"
 }
 
-variable "storage_network_default_action" {
-  description = "Storage Account 네트워크 기본 동작. 구독 정책상 대부분 Deny 필요. Deny일 때 storage_allowed_ip_ranges에 Function App 아웃바운드 IP 추가 필요."
-  type        = string
-  default     = "Deny"
-
-  validation {
-    condition     = contains(["Allow", "Deny"], var.storage_network_default_action)
-    error_message = "storage_network_default_action는 Allow 또는 Deny여야 합니다."
-  }
-}
-
+# -----------------------------------------------------------------------------
+# Storage (네트워크 제한 - 구독 정책 준수)
+# -----------------------------------------------------------------------------
 variable "storage_allowed_ip_ranges" {
-  description = "Storage Account 접근 허용 IP 목록 (default_action=Deny일 때만 적용)"
+  description = "Storage 접근 허용 IP 대역 (CIDR). 구독 정책상 '선택된 네트워크' 필수 시 설정. 예: [\"1.2.3.4/32\"]"
   type        = list(string)
   default     = []
 }
 
-variable "storage_vnet_subnet_ids" {
-  description = "Storage Account 접근 허용 VNet 서브넷 ID 목록"
+variable "storage_virtual_network_subnet_ids" {
+  description = "Storage 접근 허용 VNet 서브넷 ID 목록. storage_allowed_ip_ranges 와 둘 중 하나 이상 설정 권장."
   type        = list(string)
   default     = []
 }
 
-variable "function_app_name" {
-  description = "Function App 이름 (소문자, 숫자, 하이픈만 가능)"
-  type        = string
-  default     = "func-durable-functions-skeleton"
-
-  validation {
-    condition     = can(regex("^[a-z0-9-]{1,60}$", var.function_app_name))
-    error_message = "Function App 이름은 소문자, 숫자, 하이픈만 사용 가능하며, 최대 60자입니다."
-  }
+variable "storage_allow_app_service_cidrs" {
+  description = "Function App(App Service) 플랫폼이 Storage 파일 공유 생성 시 사용하는 IP 대역. VNet 통합 사용 시에는 서브넷으로 허용하므로 생략 가능."
+  type        = list(string)
+  default     = []
 }
 
-variable "app_service_plan_name" {
-  description = "App Service Plan 이름"
-  type        = string
-  default     = "asp-durable-functions-skeleton"
+variable "storage_allow_all_for_bootstrap" {
+  description = "true 면 Storage에 Azure 광역 IP 대역(20/40/52.0.0.0/8) 추가. Function App 최초 생성 403 완화용. 생성 후 false 로 바꾸고 apply 하면 해당 대역 제거."
+  type        = bool
+  default     = false
 }
 
-# Docker/ACR (컨테이너 배포 시)
+# -----------------------------------------------------------------------------
+# VNet (Function App 통합 → Storage 접근 허용)
+# -----------------------------------------------------------------------------
+variable "function_app_vnet_address_space" {
+  description = "Function App VNet 통합용 VNet 주소 공간"
+  type        = string
+  default     = "10.0.1.0/24"
+}
+
+variable "function_app_subnet_address_prefix" {
+  description = "Function App VNet 통합용 서브넷 (최소 /26, Elastic Premium 요구사항)"
+  type        = string
+  default     = "10.0.1.0/26"
+}
+
+# -----------------------------------------------------------------------------
+# ACR & Docker
+# -----------------------------------------------------------------------------
 variable "acr_name" {
   description = "Azure Container Registry 이름 (전역 고유, 5-50자 영숫자)"
   type        = string
-  default     = "acrdurablefuncskel"
+}
 
-  validation {
-    condition     = can(regex("^[a-z0-9]{5,50}$", var.acr_name))
-    error_message = "ACR 이름은 소문자·숫자만, 5-50자여야 합니다."
-  }
+variable "acr_sku" {
+  description = "ACR SKU (Basic, Standard, Premium)"
+  type        = string
+  default     = "Basic"
 }
 
 variable "docker_image_name" {
-  description = "ACR에 푸시할 Docker 이미지 이름 (리포지토리)"
+  description = "Docker 이미지 리포지토리 이름"
   type        = string
   default     = "durable-functions-skeleton"
 }
@@ -85,83 +93,98 @@ variable "docker_image_tag" {
   default     = "latest"
 }
 
-variable "application_insights_name" {
-  description = "Application Insights 이름"
+# -----------------------------------------------------------------------------
+# Function App (Elastic Premium)
+# -----------------------------------------------------------------------------
+variable "app_service_plan_sku" {
+  description = "App Service Plan SKU (Docker 사용 시 Elastic Premium 권장: EP1)"
   type        = string
-  default     = "appi-durable-functions-skeleton"
+  default     = "EP1"
 }
 
-variable "log_analytics_workspace_name" {
-  description = "Log Analytics Workspace 이름"
+variable "search_sku" {
+  description = "Azure AI Search SKU (basic, standard, standard2 등)"
   type        = string
-  default     = "law-durable-functions-skeleton"
+  default     = "basic"
 }
 
-variable "search_service_name" {
-  description = "Azure AI Search 서비스 이름 (소문자, 숫자, 하이픈만, 2-60자)"
-  type        = string
-  default     = "search-durable-skeleton"
-
-  validation {
-    condition     = can(regex("^[a-z0-9-]{2,60}$", var.search_service_name))
-    error_message = "Search 서비스 이름은 소문자, 숫자, 하이픈만 사용 가능하며, 2-60자여야 합니다."
-  }
-}
-
-variable "openai_account_name" {
-  description = "Azure OpenAI 계정 이름 (전역 고유)"
-  type        = string
-  default     = "oai-durable-skeleton"
+# -----------------------------------------------------------------------------
+# Azure OpenAI (선택)
+# -----------------------------------------------------------------------------
+variable "create_openai" {
+  description = "Azure OpenAI 리소스 생성 여부"
+  type        = bool
+  default     = false
 }
 
 variable "openai_sku" {
-  description = "Azure OpenAI SKU"
+  description = "Azure OpenAI/Cognitive Services SKU"
   type        = string
   default     = "S0"
 }
 
-variable "openai_api_version" {
-  description = "Azure OpenAI API 버전 (app_settings용)"
+variable "openai_chat_deployment_name" {
+  description = "Azure OpenAI 채팅 모델 배포 이름 (create_openai 시 배포 생성 시 사용)"
   type        = string
-  default     = "2024-12-01-preview"
+  default     = "gpt-35-turbo"
 }
 
-variable "openai_embedding_deployment" {
-  description = "Azure OpenAI 임베딩 배포 이름"
+variable "openai_embedding_deployment_name" {
+  description = "Azure OpenAI 임베딩 모델 배포 이름 (create_openai 시 배포 생성 시 사용)"
   type        = string
-  default     = "text-embedding-3-large"
-}
-
-variable "openai_embedding_model" {
-  description = "임베딩 모델 이름"
-  type        = string
-  default     = "text-embedding-3-large"
-}
-
-variable "openai_chat_deployment" {
-  description = "Azure OpenAI 채팅/LLM 배포 이름"
-  type        = string
-  default     = "gpt-4o"
+  default     = "text-embedding-ada-002"
 }
 
 variable "openai_chat_model" {
-  description = "채팅 모델 이름"
+  description = "채팅용 모델 이름 (예: gpt-35-turbo, gpt-4)"
   type        = string
-  default     = "gpt-4o"
+  default     = "gpt-35-turbo"
+}
+
+variable "openai_embedding_model" {
+  description = "임베딩용 모델 이름 (예: text-embedding-3-large)"
+  type        = string
+  default     = "text-embedding-3-large"
 }
 
 variable "openai_chat_model_version" {
-  description = "채팅 모델 버전"
+  description = "채팅 모델 버전 (Azure OpenAI 배포용, 예: gpt-4o = 2024-05-13)"
   type        = string
-  default     = "2024-11-20"
+  default     = "2024-05-13"
 }
 
-variable "tags" {
-  description = "모든 리소스에 적용할 태그"
-  type        = map(string)
-  default = {
-    Environment = "dev"
-    Project     = "durable-functions-skeleton"
-    ManagedBy   = "terraform"
-  }
+variable "openai_embedding_model_version" {
+  description = "임베딩 모델 버전 (Azure OpenAI 배포용, 예: text-embedding-3-large = 1)"
+  type        = string
+  default     = "1"
+}
+
+variable "openai_chat_deployment_sku" {
+  description = "채팅 배포 SKU (API 2024-10-01). GlobalStandard = pay-per-token 전 리전, koreacentral 포함"
+  type        = string
+  default     = "GlobalStandard"
+}
+
+variable "openai_chat_scale_capacity" {
+  description = "채팅 배포 capacity"
+  type        = number
+  default     = 10
+}
+
+variable "openai_embedding_scale_type" {
+  description = "임베딩 배포 scale type"
+  type        = string
+  default     = "Standard"
+}
+
+variable "openai_embedding_scale_capacity" {
+  description = "임베딩 배포 scale capacity"
+  type        = number
+  default     = 10
+}
+
+variable "openai_api_version" {
+  description = "Azure OpenAI API 버전 (클라이언트 호출용, 예: 2024-12-01-preview)"
+  type        = string
+  default     = "2024-12-01-preview"
 }

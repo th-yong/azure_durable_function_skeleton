@@ -114,6 +114,13 @@ az functionapp config set \
   --name "$FUNCTION_APP_NAME" \
   --resource-group "$RG" \
   --linux-fx-version "DOCKER|${IMAGE_NAME}:${IMAGE_TAG}"
+
+# Private ACR pull은 Function App의 Managed Identity 인증 사용
+az resource update \
+  --ids "/subscriptions/$(az account show --query id -o tsv)/resourceGroups/${RG}/providers/Microsoft.Web/sites/${FUNCTION_APP_NAME}/config/web" \
+  --set properties.acrUseManagedIdentityCreds=true \
+  >/dev/null
+
 az functionapp restart --name "$FUNCTION_APP_NAME" --resource-group "$RG"
 echo "  재시작 요청 완료"
 

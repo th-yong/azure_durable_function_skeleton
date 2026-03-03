@@ -1,57 +1,51 @@
-# Terraform 변수 예제 파일
-# 이 파일을 terraform.tfvars로 복사하고 실제 값으로 수정하세요.
-# terraform.tfvars는 .gitignore에 추가하여 커밋하지 마세요.
+# 복사 후 terraform.tfvars 로 저장하고 값을 채운 뒤 사용하세요.
+# cp terraform.tfvars.example terraform.tfvars
 
-# Resource Group 설정 (기존 RG 사용)
-resource_group_name = "your-existing-resource-group-name"
-location            = "your-azure-region"  # 예: koreacentral, eastus
+# -----------------------------------------------------------------------------
+# 공통 (기존 리소스 그룹 이름 지정)
+# -----------------------------------------------------------------------------
+resource_group_name = "<existing-resource-group-name>"
+environment         = "<environment>"   # 예: dev, staging, prod
+location            = "<location>"       # 예: koreacentral, eastus
+project_name        = "<project-name>"
 
-# Storage Account 설정
-# 주의: Storage Account 이름은 전역적으로 고유해야 하며, 소문자와 숫자만 사용 가능합니다.
-storage_account_name = "youruniquestorageaccountname"
-# Storage 방화벽: default_action=Deny일 때 허용 IP 목록
-# 1) terraform apply 한 번 실행 후: terraform output function_app_outbound_ip_list
-# 2) 출력된 IP 대역을 storage_allowed_ip_ranges에 복사
-# 3) 로컬 Docker 테스트 시: curl ifconfig.me 로 호스트 IP 확인 후 추가
-storage_allowed_ip_ranges = ["0.0.0.0/0"]  # 실제로는 Function App 아웃바운드 IP 등으로 제한 권장
+# -----------------------------------------------------------------------------
+# Storage 네트워크 (구독 정책에서 '선택된 네트워크' 필수인 경우)
+# -----------------------------------------------------------------------------
+# 기본값(false)으로도 한 번의 apply가 가능하도록 구성되어 있습니다.
+# 필요할 때만 storage_allow_all_for_bootstrap = true 로 일시적으로 완화하세요.
+# storage_allow_all_for_bootstrap   = false
+# storage_allowed_ip_ranges         = ["<CIDR>"]   # 예: ["1.2.3.4/30"] (Azure는 /31·/32 미지원)
+# storage_allow_app_service_cidrs   = []           # 또는 리전별 App Service 대역
+# storage_virtual_network_subnet_ids = ["<subnet-resource-id>"]
 
-# Function App 설정
-# 주의: Function App 이름도 전역적으로 고유해야 합니다.
-function_app_name = "your-unique-function-app-name"
+# -----------------------------------------------------------------------------
+# ACR (필수) - 이름은 전역 고유, 5-50자 영숫자
+# -----------------------------------------------------------------------------
+acr_name = "<your-unique-acr-name>"
 
-# App Service Plan 설정 (컨테이너 배포 시 EP1 사용)
-app_service_plan_name = "your-app-service-plan-name"
+# Docker 이미지 (배포 스크립트와 동일한 이름 권장)
+docker_image_name = "<docker-image-name>"
+docker_image_tag  = "<docker-image-tag>"
 
-# ACR / Docker (컨테이너 배포)
-# ACR 이름은 전역 고유, 5-50자 영숫자
-acr_name           = "youruniqueacrname"
-docker_image_name  = "durable-functions-skeleton"
-docker_image_tag   = "latest"
+# -----------------------------------------------------------------------------
+# Azure AI Search (항상 생성)
+# -----------------------------------------------------------------------------
+# search_sku = "basic"
 
-# Application Insights 설정
-application_insights_name = "your-application-insights-name"
-
-# Log Analytics Workspace 설정
-log_analytics_workspace_name = "your-log-analytics-workspace-name"
-
-# Azure AI Search 설정
-# 주의: Search 서비스 이름은 전역적으로 고유해야 합니다.
-search_service_name = "your-unique-search-service-name"
-
-# Azure OpenAI (Terraform 관리 - 리소스 생성)
-# openai_account_name: 전역 고유, 3-24자 영숫자
-openai_account_name         = "your-openai-account-name"
-openai_api_version          = "2024-12-01-preview"
-openai_embedding_deployment = "text-embedding-3-large"
-openai_embedding_model      = "text-embedding-3-large"
-openai_chat_deployment      = "gpt-4o"
-openai_chat_model           = "gpt-4o"
-openai_chat_model_version   = "2024-11-20"
-
-# 태그 설정
-tags = {
-  Environment = "dev"
-  Project     = "durable-functions-skeleton"
-  ManagedBy   = "terraform"
-  Owner       = "your-team-name"
-}
+# -----------------------------------------------------------------------------
+# 선택: Azure OpenAI 사용 시 true (채팅은 GlobalStandard SKU로 전 리전 지원)
+# -----------------------------------------------------------------------------
+create_openai = false
+# openai_sku                        = "S0"
+# openai_chat_deployment_name       = "gpt-4o"
+# openai_embedding_deployment_name  = "text-embedding-3-large"
+# openai_chat_model                 = "gpt-4o"
+# openai_embedding_model            = "text-embedding-3-large"
+# openai_chat_model_version         = "2024-05-13"
+# openai_embedding_model_version    = "1"
+# openai_chat_deployment_sku        = "GlobalStandard"   # koreacentral 포함 전 리전
+# openai_chat_scale_capacity        = 10
+# openai_embedding_scale_type       = "Standard"
+# openai_embedding_scale_capacity   = 10
+# openai_api_version                = "2024-12-01-preview"
