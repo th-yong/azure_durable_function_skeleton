@@ -2,30 +2,24 @@
 # cp terraform.tfvars.example terraform.tfvars
 
 # -----------------------------------------------------------------------------
-# 공통 (기존 리소스 그룹 이름 지정)
+# 공통 (기존 리소스 그룹 사용)
 # -----------------------------------------------------------------------------
 resource_group_name = "<existing-resource-group-name>"
-environment         = "<environment>"   # 예: dev, staging, prod
-location            = "<location>"       # 예: koreacentral, eastus
-project_name        = "<project-name>"
+environment         = "dev"
+location            = "koreacentral"
+project_name        = "durable-fn"
 
 # -----------------------------------------------------------------------------
-# Key Vault (환경변수 비밀 관리)
+# Storage 네트워크 (구독 정책: 선택된 네트워크 필수)
 # -----------------------------------------------------------------------------
-# key_vault_name = "<your-key-vault-name>"   # 미지정 시 kv-<project>-<env>
-# key_vault_sku_name = "standard"
-# key_vault_public_network_access_enabled = false
-
-# -----------------------------------------------------------------------------
-# Storage 네트워크 (구독 정책에서 '선택된 네트워크' 필수인 경우)
-# -----------------------------------------------------------------------------
-# 기본값(false)으로도 한 번의 apply가 가능하도록 구성되어 있습니다.
-# 필요할 때만 storage_allow_all_for_bootstrap = true 로 일시적으로 완화하세요.
-# storage_allow_all_for_bootstrap   = false
-# storage_allowed_ip_ranges         = ["<CIDR>"]   # 예: ["1.2.3.4/30"] (Azure는 /31·/32 미지원)
-# storage_allow_app_service_cidrs   = []           # 또는 리전별 App Service 대역
-# storage_virtual_network_subnet_ids = ["<subnet-resource-id>"]
-# private_endpoint_subnet_address_prefix = "10.0.1.64/27"
+# Function App 최초 생성 시 403 완화:
+# true 면 Azure 광역 대역 추가(정책 유지). 생성 후 false 로 바꾸고 apply
+storage_allow_all_for_bootstrap = false
+# (선택) 허용할 IP 대역(CIDR) - Azure는 /31·/32 미지원혹시
+# storage_allowed_ip_ranges = ["<your-public-ip-cidr>/30"]
+# (선택) IP 대역으로 플랫폼 허용. storage_allow_all_for_bootstrap 사용 시 불필요
+# storage_allow_app_service_cidrs = []
+# storage_virtual_network_subnet_ids = ["/subscriptions/.../..."]
 
 # -----------------------------------------------------------------------------
 # ACR (필수) - 이름은 전역 고유, 5-50자 영숫자
@@ -33,27 +27,31 @@ project_name        = "<project-name>"
 acr_name = "<your-unique-acr-name>"
 
 # Docker 이미지 (배포 스크립트와 동일한 이름 권장)
-docker_image_name = "<docker-image-name>"
-docker_image_tag  = "<docker-image-tag>"
+docker_image_name = "<your-docker-image-name>"
+docker_image_tag  = "latest"
 
 # -----------------------------------------------------------------------------
-# Azure AI Search (항상 생성)
+# 선택: Azure OpenAI (gpt-4o, text-embedding-3-large)
 # -----------------------------------------------------------------------------
-# search_sku = "basic"
+create_openai                    = true
+openai_chat_deployment_name      = "gpt-4o"
+openai_embedding_deployment_name = "text-embedding-3-large"
+openai_chat_model                = "gpt-4o"
+openai_embedding_model           = "text-embedding-3-large"
+openai_chat_model_version        = "2024-05-13"
+openai_embedding_model_version   = "1"
+openai_chat_deployment_sku       = "GlobalStandard"
+openai_chat_scale_capacity       = 10
+openai_embedding_scale_type      = "Standard"
+openai_embedding_scale_capacity  = 10
+openai_api_version               = "2024-12-01-preview"
 
 # -----------------------------------------------------------------------------
-# 선택: Azure OpenAI 사용 시 true (채팅은 GlobalStandard SKU로 전 리전 지원)
+# 필요 시 추가로 override 가능한 항목 (variables.tf 기본값 참고)
 # -----------------------------------------------------------------------------
-create_openai = false
-# openai_sku                        = "S0"
-# openai_chat_deployment_name       = "gpt-4o"
-# openai_embedding_deployment_name  = "text-embedding-3-large"
-# openai_chat_model                 = "gpt-4o"
-# openai_embedding_model            = "text-embedding-3-large"
-# openai_chat_model_version         = "2024-05-13"
-# openai_embedding_model_version    = "1"
-# openai_chat_deployment_sku        = "GlobalStandard"   # koreacentral 포함 전 리전
-# openai_chat_scale_capacity        = 10
-# openai_embedding_scale_type       = "Standard"
-# openai_embedding_scale_capacity   = 10
-# openai_api_version                = "2024-12-01-preview"
+# key_vault_name                        = "<your-key-vault-name>"
+# key_vault_sku_name                    = "standard"
+# key_vault_public_network_access_enabled = false
+# private_endpoint_subnet_address_prefix = "10.0.1.64/27"
+# search_sku                            = "basic"
+# openai_sku                            = "S0"
