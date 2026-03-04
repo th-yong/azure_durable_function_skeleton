@@ -38,6 +38,16 @@ output "application_insights_connection_string" {
   sensitive   = true
 }
 
+output "key_vault_name" {
+  description = "환경변수 비밀을 저장하는 Key Vault 이름"
+  value       = module.key_vault.key_vault_name
+}
+
+output "key_vault_uri" {
+  description = "Key Vault URI"
+  value       = module.key_vault.key_vault_uri
+}
+
 # -----------------------------------------------------------------------------
 # Azure AI Search
 # -----------------------------------------------------------------------------

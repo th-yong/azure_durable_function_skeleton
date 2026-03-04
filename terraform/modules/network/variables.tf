@@ -21,3 +21,7 @@ variable "function_app_vnet_address_space" {
 variable "function_app_subnet_address_prefix" {
   type = string
 }
+
+variable "private_endpoint_subnet_address_prefix" {
+  type = string
+}

@@ -20,3 +20,10 @@ resource "azurerm_subnet" "func_integration" {
     }
   }
 }
+
+resource "azurerm_subnet" "private_endpoint" {
+  name                 = "snet-private-endpoints"
+  resource_group_name  = var.resource_group_name
+  virtual_network_name = azurerm_virtual_network.vnet.name
+  address_prefixes     = [var.private_endpoint_subnet_address_prefix]
+}

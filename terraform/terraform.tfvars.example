@@ -10,6 +10,13 @@ location            = "<location>"       # 예: koreacentral, eastus
 project_name        = "<project-name>"
 
 # -----------------------------------------------------------------------------
+# Key Vault (환경변수 비밀 관리)
+# -----------------------------------------------------------------------------
+# key_vault_name = "<your-key-vault-name>"   # 미지정 시 kv-<project>-<env>
+# key_vault_sku_name = "standard"
+# key_vault_public_network_access_enabled = false
+
+# -----------------------------------------------------------------------------
 # Storage 네트워크 (구독 정책에서 '선택된 네트워크' 필수인 경우)
 # -----------------------------------------------------------------------------
 # 기본값(false)으로도 한 번의 apply가 가능하도록 구성되어 있습니다.
@@ -18,6 +25,7 @@ project_name        = "<project-name>"
 # storage_allowed_ip_ranges         = ["<CIDR>"]   # 예: ["1.2.3.4/30"] (Azure는 /31·/32 미지원)
 # storage_allow_app_service_cidrs   = []           # 또는 리전별 App Service 대역
 # storage_virtual_network_subnet_ids = ["<subnet-resource-id>"]
+# private_endpoint_subnet_address_prefix = "10.0.1.64/27"
 
 # -----------------------------------------------------------------------------
 # ACR (필수) - 이름은 전역 고유, 5-50자 영숫자

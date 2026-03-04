@@ -26,6 +26,39 @@ variable "project_name" {
 }
 
 # -----------------------------------------------------------------------------
+# Key Vault (Function App 환경변수 비밀 참조)
+# -----------------------------------------------------------------------------
+variable "key_vault_name" {
+  description = "Key Vault 이름. null 이면 kv-<project>-<env> 형식으로 자동 생성"
+  type        = string
+  default     = null
+}
+
+variable "key_vault_sku_name" {
+  description = "Key Vault SKU (standard, premium)"
+  type        = string
+  default     = "standard"
+}
+
+variable "key_vault_soft_delete_retention_days" {
+  description = "Key Vault soft-delete 보관 일수"
+  type        = number
+  default     = 7
+}
+
+variable "key_vault_purge_protection_enabled" {
+  description = "Key Vault purge protection 활성화 여부"
+  type        = bool
+  default     = true
+}
+
+variable "key_vault_public_network_access_enabled" {
+  description = "Key Vault public network access 허용 여부"
+  type        = bool
+  default     = false
+}
+
+# -----------------------------------------------------------------------------
 # Storage (네트워크 제한 - 구독 정책 준수)
 # -----------------------------------------------------------------------------
 variable "storage_allowed_ip_ranges" {
@@ -65,6 +98,12 @@ variable "function_app_subnet_address_prefix" {
   description = "Function App VNet 통합용 서브넷 (최소 /26, Elastic Premium 요구사항)"
   type        = string
   default     = "10.0.1.0/26"
+}
+
+variable "private_endpoint_subnet_address_prefix" {
+  description = "Private Endpoint 전용 서브넷 주소 대역"
+  type        = string
+  default     = "10.0.1.64/27"
 }
 
 # -----------------------------------------------------------------------------

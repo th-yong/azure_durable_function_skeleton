@@ -27,22 +27,12 @@ variable "storage_account_access_key" {
   sensitive = true
 }
 
-variable "storage_primary_connection_string" {
-  type      = string
-  sensitive = true
-}
-
 variable "blob_container_name" {
   type = string
 }
 
 variable "search_service_name" {
   type = string
-}
-
-variable "search_primary_key" {
-  type      = string
-  sensitive = true
 }
 
 variable "create_openai" {
@@ -52,12 +42,6 @@ variable "create_openai" {
 variable "openai_endpoint" {
   type    = string
   default = null
-}
-
-variable "openai_primary_key" {
-  type      = string
-  default   = null
-  sensitive = true
 }
 
 variable "openai_api_version" {
@@ -86,6 +70,27 @@ variable "acr_login_server" {
 
 variable "acr_id" {
   type = string
+}
+
+variable "key_vault_id" {
+  type = string
+}
+
+variable "azure_webjobs_storage_secret_uri" {
+  type = string
+}
+
+variable "durable_blob_connection_secret_uri" {
+  type = string
+}
+
+variable "search_credential_secret_uri" {
+  type = string
+}
+
+variable "openai_credential_secret_uri" {
+  type    = string
+  default = null
 }
 
 variable "application_insights_connection_string" {

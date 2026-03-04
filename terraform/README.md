@@ -12,6 +12,7 @@
 | App Service Plan (Elastic Premium EP1) | Linux Docker 호스팅 |
 | Function App | Linux Function App (ACR 이미지 사용, Managed Identity로 ACR Pull, VNet 통합) |
 | VNet + 서브넷 | Function App VNet 통합용 (아웃바운드가 서브넷으로 나가 Storage 접근) |
+| Key Vault | Function App 민감 환경변수 저장/참조 |
 | Azure AI Search | 항상 생성 (Function App 환경변수 자동 주입) |
 | Azure OpenAI | *(선택)* `create_openai = true` 시 Cognitive Services OpenAI + 채팅/임베딩 배포 생성 |
 
@@ -19,9 +20,10 @@
 
 ## 모듈 구조
 
-- `modules/network`: VNet + Function App 통합 서브넷
+- `modules/network`: VNet + Function App 통합 서브넷 + Private Endpoint 전용 서브넷
 - `modules/storage`: Storage Account + Blob 컨테이너
 - `modules/monitoring`: Log Analytics + Application Insights
+- `modules/key_vault`: 환경변수 비밀 저장(Key Vault Secret)
 - `modules/search`: Azure AI Search
 - `modules/openai`: (옵션) Azure OpenAI + 배포
 - `modules/acr`: Azure Container Registry
@@ -82,6 +84,9 @@ terraform output -raw application_insights_connection_string  # sensitive
 - **storage_allow_all_for_bootstrap**: `true`면 Storage 허용 목록에 Azure 광역 IP 대역(20/40/52.0.0.0/8)을 추가합니다. 현재 구성은 Storage 네트워크 잠금을 Function App 생성 이후에 적용하므로, 보통 `false` 기본값으로 한 번의 `apply`로 배포 가능합니다.
 - **storage_allow_app_service_cidrs**: bootstrap 대신 IP 대역으로 플랫폼을 허용할 때 사용 (리전별 App Service 대역).
 - **VNet**: Function App은 전용 서브넷에 VNet 통합되며, `storage_allow_all_for_bootstrap=false` 일 때 해당 서브넷이 Storage 허용 목록에 포함됩니다.
+- **Key Vault**: 민감 환경변수(`AzureWebJobsStorage`, `DURABLE_AZURE_BLOB_CONN_STR`, `DURABLE_AZURE_SEARCH_CREDENTIAL`, `DURABLE_AZURE_OPENAI_CREDENTIAL`)는 Key Vault Secret으로 저장되고 App Settings에는 `@Microsoft.KeyVault(SecretUri=...)` 참조로 주입됩니다.
+  - 기본값은 `key_vault_public_network_access_enabled = false` 입니다(조직 정책 준수).
+  - Key Vault Private Endpoint + `privatelink.vaultcore.azure.net` Private DNS Zone이 자동 구성됩니다.
 - **create_openai**: `true` 면 Azure OpenAI 계정 + 채팅(gpt-4o) + 임베딩 배포를 Terraform으로 생성.
 - **openai_chat_deployment_sku**: 채팅 배포 SKU. `GlobalStandard`(기본) 사용 시 koreacentral 포함 전 리전에서 pay-per-token 배포 생성 (Deployments API 2024-10-01).
 
