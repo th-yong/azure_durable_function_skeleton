@@ -15,7 +15,7 @@ project_name        = "durable-fn"
 # Function App 최초 생성 시 403 완화:
 # true 면 Azure 광역 대역 추가(정책 유지). 생성 후 false 로 바꾸고 apply
 storage_allow_all_for_bootstrap = false
-# (선택) 허용할 IP 대역(CIDR) - Azure는 /31·/32 미지원혹시
+# (선택) 허용할 IP 대역(CIDR) - Azure는 /31·/32 미지원
 # storage_allowed_ip_ranges = ["<your-public-ip-cidr>/30"]
 # (선택) IP 대역으로 플랫폼 허용. storage_allow_all_for_bootstrap 사용 시 불필요
 # storage_allow_app_service_cidrs = []

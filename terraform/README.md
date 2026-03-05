@@ -87,7 +87,7 @@ terraform output -raw application_insights_connection_string  # sensitive
 - **Key Vault**: 민감 환경변수(`AzureWebJobsStorage`, `DURABLE_AZURE_BLOB_CONN_STR`, `DURABLE_AZURE_SEARCH_CREDENTIAL`, `DURABLE_AZURE_OPENAI_CREDENTIAL`)는 Key Vault Secret으로 저장되고 App Settings에는 `@Microsoft.KeyVault(SecretUri=...)` 참조로 주입됩니다.
   - 기본값은 `key_vault_public_network_access_enabled = false` 입니다(조직 정책 준수).
   - Key Vault Private Endpoint + `privatelink.vaultcore.azure.net` Private DNS Zone이 자동 구성됩니다.
-- **create_openai**: `true` 면 Azure OpenAI 계정 + 채팅(gpt-4o) + 임베딩 배포를 Terraform으로 생성.
+- **create_openai**: `true` 면 Azure OpenAI 계정 + 채팅/임베딩 배포를 Terraform으로 생성합니다. (모델/배포명은 `openai_*` 변수로 지정)
 - **openai_chat_deployment_sku**: 채팅 배포 SKU. `GlobalStandard`(기본) 사용 시 koreacentral 포함 전 리전에서 pay-per-token 배포 생성 (Deployments API 2024-10-01).
 
 자세한 변수는 `variables.tf` 를 참고하세요.
