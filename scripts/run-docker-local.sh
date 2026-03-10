@@ -104,6 +104,7 @@ if [ -z "${APPLICATIONINSIGHTS_CONNECTION_STRING}" ]; then
 fi
 
 export FUNCTIONS_WORKER_RUNTIME="${FUNCTIONS_WORKER_RUNTIME:-python}"
+export WEBSITE_HOSTNAME="${WEBSITE_HOSTNAME:-localhost:${PORT}}"
 
 # 기존 같은 이름 컨테이너 제거
 docker rm -f "$CONTAINER_NAME" 2>/dev/null || true
@@ -112,6 +113,7 @@ docker run -d --name "$CONTAINER_NAME" \
   -p "${PORT}:80" \
   -e AzureWebJobsStorage \
   -e FUNCTIONS_WORKER_RUNTIME \
+  -e WEBSITE_HOSTNAME \
   -e "AzureFunctionsJobHost__Logging__Console__IsEnabled=true" \
   ${DURABLE_AZURE_BLOB_CONN_STR:+-e DURABLE_AZURE_BLOB_CONN_STR} \
   ${DURABLE_AZURE_BLOB_CONT_NAME:+-e DURABLE_AZURE_BLOB_CONT_NAME} \

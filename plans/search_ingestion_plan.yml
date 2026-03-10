@@ -1,0 +1,27 @@
+ingest:
+  loader:
+    orchestrator_name: sample_search_loader_orchestrator
+    orchestrator_input:
+      blob_prefix: "{blob_prefix}"
+      max_files: "{max_files}"
+
+  chunker:
+    orchestrator_name: sample_search_chunker_orchestrator
+    orchestrator_input:
+      blob_names: "{loader.result.selected_blobs}"
+
+  embedder:
+    orchestrator_name: sample_search_embedder_orchestrator
+    orchestrator_input:
+      documents: "{chunker.result.documents}"
+
+  uploader:
+    orchestrator_name: sample_search_uploader_orchestrator
+    orchestrator_input:
+      index_name: "{index_name}"
+      create_or_update_index: "{create_or_update_index}"
+      overwrite_docs: "{overwrite_docs}"
+      listed_blob_count: "{loader.result.listed_blob_count}"
+      processed_file_count: "{loader.result.processed_file_count}"
+      failed_items: "{chunker.result.failed_items}"
+      documents: "{embedder.result.documents}"

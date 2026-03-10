@@ -80,6 +80,39 @@ class SampleSearchIngestionService:
     def list_text_blobs(self, prefix: str) -> List[str]:
         return [blob_name for blob_name in self.blob_manager.list_blobs(prefix=prefix) if blob_name.lower().endswith(".txt")]
 
+    def load_blob_documents(
+        self,
+        *,
+        blob_prefix: str,
+        max_files: Optional[int],
+    ) -> Dict[str, Any]:
+        blob_names = self.list_text_blobs(blob_prefix)
+        selected_blobs = blob_names[:max_files] if max_files else blob_names
+        return {
+            "blob_prefix": blob_prefix,
+            "listed_blob_count": len(blob_names),
+            "selected_blobs": selected_blobs,
+            "processed_file_count": len(selected_blobs),
+        }
+
+    def chunk_blob_documents(self, blob_names: List[str]) -> Dict[str, Any]:
+        documents: List[Dict[str, Any]] = []
+        failed_items: List[Dict[str, str]] = []
+
+        for blob_name in blob_names:
+            try:
+                raw_text = self.blob_manager.download_blob(blob_name).decode("utf-8")
+                documents.extend(asdict(document) for document in parse_slide_documents(blob_name, raw_text))
+            except Exception as exc:
+                logger.exception("텍스트 blob 처리 실패: %s", blob_name)
+                failed_items.append({"blob_name": blob_name, "error": str(exc)})
+
+        return {
+            "documents": documents,
+            "document_count": len(documents),
+            "failed_items": failed_items,
+        }
+
     def create_or_update_index(self, index_name: str) -> None:
         try:
             self.index_client.create_or_update_index(
@@ -190,6 +223,14 @@ class SampleSearchIngestionService:
             search_documents.append(payload)
         return search_documents
 
+    def embed_documents(self, documents: List[Dict[str, Any]]) -> Dict[str, Any]:
+        typed_documents = [ScriptDocument(**document) for document in documents]
+        search_documents = self.build_search_documents(typed_documents)
+        return {
+            "documents": search_documents,
+            "document_count": len(search_documents),
+        }
+
     def upload_documents(
         self,
         index_name: str,
@@ -232,44 +273,33 @@ class SampleSearchIngestionService:
             "failed_items": failed_items,
         }
 
-    def ingest(
+    def upload_embedded_documents(
         self,
         *,
-        blob_prefix: str,
         index_name: str,
-        create_or_update_index: bool,
-        max_files: Optional[int],
+        documents: List[Dict[str, Any]],
         overwrite_docs: bool,
+        create_or_update_index: bool,
+        listed_blob_count: int,
+        processed_file_count: int,
+        failed_items: List[Dict[str, str]],
     ) -> Dict[str, Any]:
-        blob_names = self.list_text_blobs(blob_prefix)
-        selected_blobs = blob_names[:max_files] if max_files else blob_names
-        all_documents: List[ScriptDocument] = []
-        failed_items: List[Dict[str, str]] = []
-
-        for blob_name in selected_blobs:
-            try:
-                raw_text = self.blob_manager.download_blob(blob_name).decode("utf-8")
-                all_documents.extend(parse_slide_documents(blob_name, raw_text))
-            except Exception as exc:
-                logger.exception("텍스트 blob 처리 실패: %s", blob_name)
-                failed_items.append({"blob_name": blob_name, "error": str(exc)})
-
         if create_or_update_index:
             self.create_or_update_index(index_name)
 
         upload_summary = {"uploaded_document_count": 0, "failed_items": []}
-        if all_documents:
+        if documents:
             upload_summary = self.upload_documents(
                 index_name=index_name,
-                documents=self.build_search_documents(all_documents),
+                documents=documents,
                 overwrite_docs=overwrite_docs,
             )
 
         return {
             "success": True,
             "index_name": index_name,
-            "listed_blob_count": len(blob_names),
-            "processed_file_count": len(selected_blobs),
+            "listed_blob_count": listed_blob_count,
+            "processed_file_count": processed_file_count,
             "created_or_updated_index": create_or_update_index,
             "uploaded_document_count": upload_summary["uploaded_document_count"],
             "failed_items": failed_items + upload_summary["failed_items"],

@@ -181,7 +181,7 @@ curl -X POST http://localhost:7071/api/start-sample-orchestrator \
 
 ### 4. Blob Text -> Embedding -> AI Search 샘플 인덱싱
 
-`POST /api/sample-search-index-ingest` 는 `documents/processing/speech/text/` 아래의 `.txt` blob을 읽어 슬라이드별 문서로 분리하고, `text-embedding-3-large` 임베딩(3072 차원)을 생성한 뒤 Azure AI Search 인덱스를 생성 또는 업데이트하고 업로드합니다.
+`POST /api/sample-search-index-ingest` 는 `sample_orchestrator`를 시작하고, `plans/search_ingestion_plan.yml` 의 `ingest` 플랜을 통해 `loader -> chunker -> embedder -> uploader` 단계를 순차 실행합니다. 실제 작업은 `processing/speech/text/` 아래의 `.txt` blob을 읽어 슬라이드별 문서로 분리하고, `text-embedding-3-large` 임베딩(3072 차원)을 생성한 뒤 Azure AI Search 인덱스를 생성 또는 업데이트하고 업로드합니다.
 
 ```bash
 curl -X POST http://localhost:7071/api/sample-search-index-ingest \
@@ -195,7 +195,20 @@ curl -X POST http://localhost:7071/api/sample-search-index-ingest \
   }'
 ```
 
-응답 예시:
+시작 응답은 Durable status URL을 포함합니다:
+
+```json
+{
+  "id": "instance-id",
+  "statusQueryGetUri": "http://localhost:7071/runtime/webhooks/durabletask/instances/instance-id?...",
+  "sendEventPostUri": "...",
+  "terminatePostUri": "...",
+  "purgeHistoryDeleteUri": "...",
+  "rewindPostUri": "..."
+}
+```
+
+완료 후 상태 조회 결과의 `output.result` 안에 아래와 같은 요약이 들어갑니다:
 
 ```json
 {

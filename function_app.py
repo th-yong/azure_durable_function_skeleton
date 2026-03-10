@@ -16,12 +16,19 @@ from azure.durable_functions import DurableOrchestrationClient
 from application.app import app
 from utils.log_manager import logger
 from utils.exceptions import log_exception, IndexerProcessError
-from utils.sample_search_ingestion import SampleSearchIngestionService
 
 # 오케스트레이터·액티비티 등록 (import 시 @app 데코레이터가 실행됨)
 import orchestrators.sample_orchestrator  # noqa: F401
 import orchestrators.sample_loader_orchestrator  # noqa: F401
+import orchestrators.sample_search_loader_orchestrator  # noqa: F401
+import orchestrators.sample_search_chunker_orchestrator  # noqa: F401
+import orchestrators.sample_search_embedder_orchestrator  # noqa: F401
+import orchestrators.sample_search_uploader_orchestrator  # noqa: F401
 import activities.sample_activity  # noqa: F401
+import activities.sample_search_loader_activity  # noqa: F401
+import activities.sample_search_chunker_activity  # noqa: F401
+import activities.sample_search_embedder_activity  # noqa: F401
+import activities.sample_search_uploader_activity  # noqa: F401
 
 
 @app.function_name(name="http_health")
@@ -229,15 +236,19 @@ async def http_start_sample_orchestrator(
         )
 
 
-@app.function_name(name="http_sample_search_index_ingest")
+@app.function_name(name="http_start_sample_search_index_ingest")
+@app.durable_client_input(client_name="client")
 @app.route(
     route="sample-search-index-ingest",
     methods=["POST"],
     auth_level=func.AuthLevel.ANONYMOUS,
 )
-def http_sample_search_index_ingest(req: func.HttpRequest) -> func.HttpResponse:
+async def http_start_sample_search_index_ingest(
+    req: func.HttpRequest,
+    client: DurableOrchestrationClient,
+) -> func.HttpResponse:
     """
-    Blob text -> embedding -> Azure AI Search 업로드 샘플 엔드포인트.
+    Blob text -> embedding -> Azure AI Search 업로드 Durable 샘플 시작 엔드포인트.
     """
     try:
         try:
@@ -259,27 +270,27 @@ def http_sample_search_index_ingest(req: func.HttpRequest) -> func.HttpResponse:
             )
 
         raw_body = cast(Dict[str, Any], body)
-        blob_prefix = str(raw_body.get("blob_prefix", "documents/processing/speech/text/"))
-        index_name = str(raw_body.get("index_name", "insurance-script-index"))
-        create_or_update_index = bool(raw_body.get("create_or_update_index", True))
-        overwrite_docs = bool(raw_body.get("overwrite_docs", True))
-        raw_max_files = raw_body.get("max_files")
-        max_files = int(raw_max_files) if raw_max_files is not None else None
+        orchestrator_input = {
+            "category_code": "search_ingestion",
+            "file_extension": "ingest",
+            "blob_prefix": str(raw_body.get("blob_prefix", "processing/speech/text/")),
+            "index_name": str(raw_body.get("index_name", "insurance-script-index")),
+            "create_or_update_index": bool(raw_body.get("create_or_update_index", True)),
+            "overwrite_docs": bool(raw_body.get("overwrite_docs", True)),
+            "max_files": int(raw_body["max_files"]) if raw_body.get("max_files") is not None else None,
+            "document_id": str(raw_body.get("document_id", str(uuid.uuid4()))),
+        }
 
-        service = SampleSearchIngestionService()
-        result = service.ingest(
-            blob_prefix=blob_prefix,
-            index_name=index_name,
-            create_or_update_index=create_or_update_index,
-            max_files=max_files,
-            overwrite_docs=overwrite_docs,
+        instance_id = await client.start_new(
+            orchestration_function_name="sample_orchestrator",
+            client_input=orchestrator_input,
         )
-
-        return func.HttpResponse(
-            json.dumps(result, ensure_ascii=False),
-            status_code=200,
-            mimetype="application/json",
+        logger.info(
+            "Sample search ingestion plan 시작됨: instance_id=%s, blob_prefix=%s",
+            instance_id,
+            orchestrator_input["blob_prefix"],
         )
+        return client.create_check_status_response(req, instance_id)
     except Exception as e:
         logger.exception("Sample search ingestion 실패")
         return func.HttpResponse(
