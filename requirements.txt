@@ -110,6 +110,8 @@ opencensus-ext-azure==1.1.15
     # via opencensus-extension-azure-functions
 opencensus-extension-azure-functions==1.0.0
     # via azure-durable-function-skeleton
+openai==1.109.1
+    # via azure-durable-function-skeleton
 opentelemetry-api==1.39.1
     # via
     #   azure-functions-durable

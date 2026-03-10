@@ -14,5 +14,6 @@ dependencies = [
     "azure-search-documents>=11.6.0",
     "azure-storage-blob>=12.28.0",
     "dotenv>=0.9.9",
+    "openai>=1.109.1",
     "opencensus-extension-azure-functions>=1.0.0",
 ]

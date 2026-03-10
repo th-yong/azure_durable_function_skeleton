@@ -179,6 +179,48 @@ curl -X POST http://localhost:7071/api/start-sample-orchestrator \
 
 응답으로 받은 `statusQueryGetUri`를 사용하여 실행 상태를 확인할 수 있습니다.
 
+### 4. Blob Text -> Embedding -> AI Search 샘플 인덱싱
+
+`POST /api/sample-search-index-ingest` 는 `documents/processing/speech/text/` 아래의 `.txt` blob을 읽어 슬라이드별 문서로 분리하고, `text-embedding-3-large` 임베딩(3072 차원)을 생성한 뒤 Azure AI Search 인덱스를 생성 또는 업데이트하고 업로드합니다.
+
+```bash
+curl -X POST http://localhost:7071/api/sample-search-index-ingest \
+  -H "Content-Type: application/json" \
+  -d '{
+    "blob_prefix": "documents/processing/speech/text/",
+    "index_name": "insurance-script-index",
+    "create_or_update_index": true,
+    "max_files": 20,
+    "overwrite_docs": true
+  }'
+```
+
+응답 예시:
+
+```json
+{
+  "success": true,
+  "index_name": "insurance-script-index",
+  "listed_blob_count": 42,
+  "processed_file_count": 20,
+  "created_or_updated_index": true,
+  "uploaded_document_count": 187,
+  "failed_items": []
+}
+```
+
+텍스트 포맷은 아래처럼 슬라이드 경계를 `=== 파일명 ===` 형식으로 포함해야 합니다.
+
+```text
+=== 스크린샷 2026-02-05 08.56.43.png ===
+슬라이드 본문...
+
+=== 스크린샷 2026-02-05 08.58.01.png ===
+다음 슬라이드 본문...
+```
+
+생성되는 Search 필드는 `chunk_id`, `blob_name`, `source_file`, `folder_name`, `slide_number`, `script_text`, `script_text_vector`, `product_category`, `consultation_stage`, `objection_type`, `tone_style`, `keywords`, `compliance_flags`, `mbti_type` 입니다.
+
 ## 템플릿 플레이스홀더
 
 YAML 플랜에서 이전 단계의 결과를 참조하기 위해 템플릿 플레이스홀더를 사용할 수 있습니다:

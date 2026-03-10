@@ -16,6 +16,7 @@ from azure.durable_functions import DurableOrchestrationClient
 from application.app import app
 from utils.log_manager import logger
 from utils.exceptions import log_exception, IndexerProcessError
+from utils.sample_search_ingestion import SampleSearchIngestionService
 
 # 오케스트레이터·액티비티 등록 (import 시 @app 데코레이터가 실행됨)
 import orchestrators.sample_orchestrator  # noqa: F401
@@ -223,6 +224,66 @@ async def http_start_sample_orchestrator(
         
         return func.HttpResponse(
             json.dumps({"detail": error_msg}, ensure_ascii=False),
+            status_code=500,
+            mimetype="application/json",
+        )
+
+
+@app.function_name(name="http_sample_search_index_ingest")
+@app.route(
+    route="sample-search-index-ingest",
+    methods=["POST"],
+    auth_level=func.AuthLevel.ANONYMOUS,
+)
+def http_sample_search_index_ingest(req: func.HttpRequest) -> func.HttpResponse:
+    """
+    Blob text -> embedding -> Azure AI Search 업로드 샘플 엔드포인트.
+    """
+    try:
+        try:
+            body = req.get_json() if req.get_body() else {}
+        except ValueError:
+            body = {}
+
+        if isinstance(body, str):
+            try:
+                body = json.loads(body)
+            except json.JSONDecodeError:
+                body = {}
+
+        if not isinstance(body, Mapping):
+            return func.HttpResponse(
+                json.dumps({"detail": "Request body must be a JSON object."}, ensure_ascii=False),
+                status_code=400,
+                mimetype="application/json",
+            )
+
+        raw_body = cast(Dict[str, Any], body)
+        blob_prefix = str(raw_body.get("blob_prefix", "documents/processing/speech/text/"))
+        index_name = str(raw_body.get("index_name", "insurance-script-index"))
+        create_or_update_index = bool(raw_body.get("create_or_update_index", True))
+        overwrite_docs = bool(raw_body.get("overwrite_docs", True))
+        raw_max_files = raw_body.get("max_files")
+        max_files = int(raw_max_files) if raw_max_files is not None else None
+
+        service = SampleSearchIngestionService()
+        result = service.ingest(
+            blob_prefix=blob_prefix,
+            index_name=index_name,
+            create_or_update_index=create_or_update_index,
+            max_files=max_files,
+            overwrite_docs=overwrite_docs,
+        )
+
+        return func.HttpResponse(
+            json.dumps(result, ensure_ascii=False),
+            status_code=200,
+            mimetype="application/json",
+        )
+    except Exception as e:
+        logger.exception("Sample search ingestion 실패")
+        return func.HttpResponse(
+            json.dumps({"success": False, "detail": str(e)}, ensure_ascii=False),
             status_code=500,
             mimetype="application/json",
         )
